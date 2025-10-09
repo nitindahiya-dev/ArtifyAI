@@ -7,7 +7,8 @@ class SimilarItem(BaseModel):
     similarity: float
 
 class AIReport(BaseModel):
-    score: int  # 0-100
+    score: int  # Authenticity score (0-100), used for mintArt
+    prediction: Optional[str] = None  # e.g., "authentic", for frontend display
     embedding: Optional[List[float]] = None
     similar: Optional[List[SimilarItem]] = []
     signature: Optional[str] = None

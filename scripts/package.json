@@ -1,0 +1,11 @@
+{
+  "name": "artifyai-scripts",
+  "version": "1.0.0",
+  "scripts": {
+    "verify-contract": "node verify_contract.js"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "ethers": "^6.15.0"
+  }
+}

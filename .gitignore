@@ -102,7 +102,6 @@ dmypy.json
 .pyre/
 
 # VS Code
-.vscode/
 .history/
 
 # macOS
@@ -127,8 +126,6 @@ package-lock.json
 yarn.lock
 
 # Environment variables
-.env
-.env.*
 .venv/
 venv/
 ENV/
@@ -143,3 +140,4 @@ venv.bak/
 *.tmp
 *.orig
 *.log
+config.bat

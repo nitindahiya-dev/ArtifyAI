@@ -65,6 +65,12 @@ artifyai/
 │   │   │   └── svgs.tsx
 │   │   └── types/
 │           └── index.d.ts
+├── scripts/
+│   ├── verify_contract.js
+│   ├── .env
+│   ├── package.json
+│   └── node_modules/
+
 ├── backend/
 │   ├── README.md
 │   ├── pyproject.toml or requirements.txt
@@ -129,7 +135,3 @@ artifyai/
     └── integration/
         └── contract_integration.test.js
 
-
-
-// make pages dynamic and responsive
-// look into footer links

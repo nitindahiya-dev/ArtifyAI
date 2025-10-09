@@ -2,7 +2,7 @@
 import sys
 import os
 import subprocess
-from fastapi import FastAPI, File, UploadFile, HTTPException
+from fastapi import FastAPI, File, UploadFile, HTTPException, Form
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
@@ -45,10 +45,14 @@ async def predict(file: UploadFile = File(...)):
     return JSONResponse(content=result)
 
 @app.post("/upload")
-async def upload_image(file: UploadFile = File(...)):
+async def upload_image(file: UploadFile = File(...), wallet_address: str = Form(...)):
+    if not wallet_address:
+        raise HTTPException(status_code=400, detail="Wallet address is required")
+    
     image_data = await file.read()
     image = Image.open(io.BytesIO(image_data))
     result = model.predict(image)
+    
     # Upload to IPFS using subprocess
     try:
         cid = subprocess.check_output(['ipfs', 'add', '-Q'], input=image_data, stderr=subprocess.STDOUT).decode().strip()
@@ -56,18 +60,22 @@ async def upload_image(file: UploadFile = File(...)):
         raise HTTPException(status_code=500, detail=f"IPFS upload failed: {e.output.decode()}")
     except FileNotFoundError:
         raise HTTPException(status_code=500, detail="IPFS binary not found. Ensure 'ipfs' is installed and in PATH.")
+    
     # Save to database
     db = SessionLocal()
     try:
         db_prediction = Prediction(
             cid=cid,
             prediction=result["prediction"],
-            confidence=result["confidence"]
+            confidence=result["confidence"],
+            wallet_address=wallet_address  # Store wallet_address in the database
         )
         db.add(db_prediction)
         db.commit()
         db.refresh(db_prediction)
     finally:
         db.close()
+    
     result["cid"] = cid
+    result["wallet_address"] = wallet_address  # Return wallet_address in response for frontend confirmation
     return JSONResponse(content=result)

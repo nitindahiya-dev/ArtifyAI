@@ -1,3 +1,4 @@
+// frontend/src/pages/index.tsx
 import React, { useState } from "react";
 import UploadCard from "../components/UploadCard";
 import ReportView from "../components/ReportView";
@@ -5,62 +6,65 @@ import MintForm from "../components/MintForm";
 import { motion } from "framer-motion";
 import { NftIcon, ScanIcon, ShieldIcon } from "@/svg/svgs";
 import FeatureCard from "@/components/FeatureCard";
-import { useRouter } from "next/router";
+import { useWallet } from "@/context/WalletContext";
 
 export default function HomePage() {
+  const { walletAddress, connectWallet, networkError } = useWallet();
   const [file, setFile] = useState<File | null>(null);
   const [cid, setCid] = useState<string | null>(null);
-  const [report, setReport] = useState<{ prediction: string; confidence: number; cid: string; similar_works: { path: string; similarity: number }[] } | null>(null);
+  const [report, setReport] = useState<{
+    score: number;
+    prediction?: string;
+    cid: string;
+    signature: string;
+    similar_works: { path: string; similarity: number }[];
+  } | null>(null);
   const [loading, setLoading] = useState(false);
-  const router = useRouter();
 
   async function handleFileSelect(f: File) {
+    if (!walletAddress) {
+      alert("Please connect your wallet first.");
+      return;
+    }
     setFile(f);
     setCid(null);
     setReport(null);
+    setLoading(true);
+  }
 
-    try {
-      setLoading(true);
-      const base = process.env.NEXT_PUBLIC_API_BASE || "";
-      const url = `${base.replace(/\/$/, "")}/upload`; // Changed from /infer to /upload
-      const fd = new FormData();
-      fd.append("file", f, f.name);
-      const resp = await fetch(url, { method: "POST", body: fd });
-      if (!resp.ok) {
-        throw new Error(`Server error: ${resp.status}`);
-      }
-      const json = await resp.json();
-      console.log("Upload response:", JSON.stringify(json, null, 2));
-      setCid(json.cid);
-      setReport({
-        prediction: json.prediction,
-        confidence: json.confidence,
-        cid: json.cid,
-        similar_works: json.similar_works,
-      });
-    } catch (err: unknown) {
-      console.error("Upload error:", err);
-      alert(err instanceof Error ? err.message : "Analysis failed");
-    } finally {
-      setLoading(false);
-    }
+  async function handleUploadSuccess(report: {
+    cid: string;
+    report: {
+      score: number;
+      prediction?: string;
+      signature: string;
+      similar: { cid: string; similarity: number }[];
+    };
+  }) {
+    setCid(report.cid);
+    setReport({
+      score: report.report.score,
+      prediction: report.report.prediction,
+      cid: report.cid,
+      signature: report.report.signature,
+      similar_works: report.report.similar.map((item) => ({
+        path: item.cid,
+        similarity: item.similarity,
+      })),
+    });
+    setLoading(false);
   }
 
   return (
     <div className="text-white mt-36">
       <div className="relative z-10 md:container mx-auto md:px-4 md:py-12 max-w-4xl">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center mb-16"
-        >
-          <h2 className="text-4xl md:text-5xl font-bold mb-4">
-            Transform Art into Verifiable NFTs
-          </h2>
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center mb-16">
+          <h2 className="text-4xl md:text-5xl font-bold mb-4">Transform Art into Verifiable NFTs</h2>
           <p className="text-xl text-gray-400 max-w-2xl mx-auto">
-            Upload your artwork, get an AI authenticity report, and mint it as a
-            blockchain-verified NFT with built-in provenance tracking.
+            Upload your artwork, get an AI authenticity report, and mint it as a blockchain-verified NFT with built-in
+            provenance tracking.
           </p>
+          {networkError && <p className="text-red-500 mt-4">{networkError}</p>}
         </motion.div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-16">
@@ -82,7 +86,12 @@ export default function HomePage() {
         </div>
 
         <div className="bg-gray-900 rounded-2xl p-4 md:p-8 border border-gray-800 shadow-2xl">
-          <UploadCard onSelect={handleFileSelect} disabled={loading} />
+          <UploadCard
+            onSelect={handleFileSelect}
+            onUploadSuccess={handleUploadSuccess}
+            walletAddress={walletAddress}
+            disabled={loading || !walletAddress}
+          />
 
           {loading && (
             <motion.div
@@ -98,13 +107,19 @@ export default function HomePage() {
 
           {report && cid && (
             <>
-              <ReportView report={report} />
+              <ReportView
+                report={{
+                  ...report,
+                  confidence: report.score, // Map score to confidence for backward compatibility
+                }}
+              />
               <MintForm
-                cid={cid}
+                cid={report.cid}
+                score={report.score}
                 prediction={report.prediction}
-                onMintSuccess={(tx) => {
-                  console.log("Mint success:", tx);
-                  router.push("/mint"); // Redirect to mint page after upload
+                signature={report.signature}
+                onMintSuccess={(txHash, tokenId) => {
+                  console.log("Minted:", txHash, tokenId);
                 }}
               />
             </>

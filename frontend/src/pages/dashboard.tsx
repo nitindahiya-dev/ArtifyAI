@@ -1,8 +1,8 @@
-// pages/dashboard.tsx
+// frontend/src/pages/dashboard.tsx
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { connectMetaMask, hasMetaMask } from "@/lib/ethers";
 import Image from "next/image";
+import { useWallet } from "@/context/WalletContext";
 
 interface UserProfile {
   username: string;
@@ -21,13 +21,12 @@ interface Artwork {
   title: string;
   date: string;
   authenticity: "Authentic" | "Fake" | "Inconclusive";
-  confidence: number;
+  score: number; // Changed from confidence to align with pydantic_models.py
   cid: string;
 }
 
 export default function Dashboard() {
-  const [isConnected, setIsConnected] = useState(false);
-  const [walletAddress, setWalletAddress] = useState("");
+  const { walletAddress, isConnected, connectWallet, disconnectWallet, networkError } = useWallet();
   const [activeTab, setActiveTab] = useState("profile");
   const [isEditing, setIsEditing] = useState(false);
   const [artworks, setArtworks] = useState<Artwork[]>([]);
@@ -37,94 +36,73 @@ export default function Dashboard() {
     bio: "",
     email: "",
     website: "",
-    social: { twitter: "", instagram: "" }
+    social: { twitter: "", instagram: "" },
   });
 
   useEffect(() => {
-    checkConnection();
-    // Load mock data for demo
-    setArtworks([
-      {
-        id: "1",
-        image: "/api/placeholder/300/200",
-        title: "Sunset Landscape",
-        date: "2024-01-15",
-        authenticity: "Authentic",
-        confidence: 94,
-        cid: "QmXyz123..."
-      },
-      {
-        id: "2",
-        image: "/api/placeholder/300/200",
-        title: "Abstract Composition",
-        date: "2024-01-10",
-        authenticity: "Fake",
-        confidence: 23,
-        cid: "QmAbc456..."
-      },
-      {
-        id: "3",
-        image: "/api/placeholder/300/200",
-        title: "Portrait Study",
-        date: "2024-01-05",
-        authenticity: "Authentic",
-        confidence: 87,
-        cid: "QmDef789..."
-      }
-    ]);
-  }, []);
-
-  const checkConnection = async () => {
-    if (window.ethereum?.selectedAddress) {
-      setIsConnected(true);
-      setWalletAddress(window.ethereum.selectedAddress);
-      // Load profile from localStorage or API
-      const savedProfile = localStorage.getItem(`profile_${window.ethereum.selectedAddress}`);
+    if (walletAddress) {
+      // Load profile from localStorage
+      const savedProfile = localStorage.getItem(`profile_${walletAddress}`);
       if (savedProfile) {
         setProfile(JSON.parse(savedProfile));
       }
+      // Load mock data for demo (replace with API call to backend)
+      setArtworks([
+        {
+          id: "1",
+          image: "/api/placeholder/300/200",
+          title: "Sunset Landscape",
+          date: "2024-01-15",
+          authenticity: "Authentic",
+          score: 94,
+          cid: "QmXyz123...",
+        },
+        {
+          id: "2",
+          image: "/api/placeholder/300/200",
+          title: "Abstract Composition",
+          date: "2024-01-10",
+          authenticity: "Fake",
+          score: 23,
+          cid: "QmAbc456...",
+        },
+        {
+          id: "3",
+          image: "/api/placeholder/300/200",
+          title: "Portrait Study",
+          date: "2024-01-05",
+          authenticity: "Authentic",
+          score: 87,
+          cid: "QmDef789...",
+        },
+      ]);
     }
-  };
-
-  const connectWallet = async () => {
-    try {
-      const { address } = await connectMetaMask();
-      setIsConnected(true);
-      setWalletAddress(address);
-    } catch (error) {
-      console.error("Failed to connect wallet:", error);
-    }
-  };
+  }, [walletAddress]);
 
   const handleSaveProfile = () => {
     localStorage.setItem(`profile_${walletAddress}`, JSON.stringify(profile));
     setIsEditing(false);
   };
 
-  const handleLogout = () => {
-    setIsConnected(false);
-    setWalletAddress("");
-    setProfile({
-      username: "",
-      bio: "",
-      email: "",
-      website: "",
-      social: { twitter: "", instagram: "" }
-    });
-  };
-
   if (!isConnected) {
     return (
       <div className="min-h-screen text-white">
         <div className="flex items-center justify-center min-h-[80vh]">
-          <motion.div
-            initial={{ opacity: 0, y: 50 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="text-center"
-          >
+          <motion.div initial={{ opacity: 0, y: 50 }} animate={{ opacity: 1, y: 0 }} className="text-center">
             <div className="w-24 h-24 rounded-2xl bg-gray-900 border border-gray-800 flex items-center justify-center mx-auto mb-6">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-12 w-12"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                />
               </svg>
             </div>
             <h2 className="text-3xl font-bold mb-4">Connect Your Wallet</h2>
@@ -135,6 +113,7 @@ export default function Dashboard() {
             >
               Connect Wallet
             </button>
+            {networkError && <p className="text-red-500 mt-4">{networkError}</p>}
           </motion.div>
         </div>
       </div>
@@ -143,14 +122,8 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen mt-10 text-white">
-      
       <main className="max-w-7xl mx-auto px-4 py-8">
-        {/* Dashboard Header */}
-        <motion.div
-          initial={{ opacity: 0, y: 50 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
-        >
+        <motion.div initial={{ opacity: 0, y: 50 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
             <div>
               <h1 className="text-4xl font-bold mb-2">Dashboard</h1>
@@ -162,7 +135,7 @@ export default function Dashboard() {
                 <p className="font-mono">{walletAddress.slice(0, 8)}...{walletAddress.slice(-6)}</p>
               </div>
               <button
-                onClick={handleLogout}
+                onClick={disconnectWallet}
                 className="px-4 py-2 border border-gray-800 rounded-xl hover:border-gray-600 transition-all"
               >
                 Logout
@@ -170,13 +143,12 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Stats Overview */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
             {[
               { label: "Artworks Checked", value: artworks.length, color: "bg-blue-500" },
-              { label: "Authentic", value: artworks.filter(a => a.authenticity === "Authentic").length, color: "bg-green-500" },
+              { label: "Authentic", value: artworks.filter((a) => a.authenticity === "Authentic").length, color: "bg-green-500" },
               { label: "NFTs Minted", value: 2, color: "bg-purple-500" },
-              { label: "Success Rate", value: "87%", color: "bg-orange-500" }
+              { label: "Success Rate", value: "87%", color: "bg-orange-500" },
             ].map((stat, index) => (
               <motion.div
                 key={index}
@@ -197,15 +169,15 @@ export default function Dashboard() {
               </motion.div>
             ))}
           </div>
+          {networkError && <p className="text-red-500 text-center mb-4">{networkError}</p>}
         </motion.div>
 
-        {/* Navigation Tabs */}
         <div className="flex space-x-1 bg-gray-900 rounded-2xl p-2 border border-gray-800 mb-8">
           {[
             { id: "profile", label: "Profile", icon: "👤" },
             { id: "artworks", label: "Artworks Checked", icon: "🎨" },
             { id: "nfts", label: "My NFTs", icon: "🖼️" },
-            { id: "settings", label: "Settings", icon: "⚙️" }
+            { id: "settings", label: "Settings", icon: "⚙️" },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -220,7 +192,6 @@ export default function Dashboard() {
           ))}
         </div>
 
-        {/* Tab Content */}
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -265,7 +236,6 @@ export default function Dashboard() {
                             />
                           </div>
                         </div>
-                        
                         <div>
                           <label className="block text-sm text-gray-400 mb-2">Bio</label>
                           <textarea
@@ -275,7 +245,6 @@ export default function Dashboard() {
                             className="w-full px-4 py-3 bg-black border border-gray-800 rounded-xl focus:border-white focus:outline-none resize-none"
                           />
                         </div>
-
                         <div className="grid md:grid-cols-2 gap-6">
                           <div>
                             <label className="block text-sm text-gray-400 mb-2">Website</label>
@@ -291,13 +260,14 @@ export default function Dashboard() {
                             <input
                               type="text"
                               value={profile.social.twitter}
-                              onChange={(e) => setProfile({ ...profile, social: { ...profile.social, twitter: e.target.value } })}
+                              onChange={(e) =>
+                                setProfile({ ...profile, social: { ...profile.social, twitter: e.target.value } })
+                              }
                               className="w-full px-4 py-3 bg-black border border-gray-800 rounded-xl focus:border-white focus:outline-none"
                               placeholder="@username"
                             />
                           </div>
                         </div>
-
                         <button
                           onClick={handleSaveProfile}
                           className="bg-white text-black px-6 py-3 rounded-xl font-semibold hover:bg-gray-100 transition-all"
@@ -317,12 +287,10 @@ export default function Dashboard() {
                             <p className="text-lg">{profile.email || "Not set"}</p>
                           </div>
                         </div>
-                        
                         <div>
                           <label className="block text-sm text-gray-400 mb-2">Bio</label>
                           <p className="text-lg">{profile.bio || "No bio provided"}</p>
                         </div>
-
                         <div className="grid md:grid-cols-2 gap-6">
                           <div>
                             <label className="block text-sm text-gray-400 mb-2">Website</label>
@@ -337,7 +305,6 @@ export default function Dashboard() {
                     )}
                   </div>
                 </div>
-
                 <div className="space-y-6">
                   <div className="bg-gray-900 rounded-2xl p-6 border border-gray-800">
                     <h3 className="text-lg font-semibold mb-4">Wallet Information</h3>
@@ -348,11 +315,10 @@ export default function Dashboard() {
                       </div>
                       <div>
                         <p className="text-sm text-gray-400">Network</p>
-                        <p>Ethereum Mainnet</p>
+                        <p>Ethereum Sepolia</p>
                       </div>
                     </div>
                   </div>
-
                   <div className="bg-gray-900 rounded-2xl p-6 border border-gray-800">
                     <h3 className="text-lg font-semibold mb-4">Quick Actions</h3>
                     <div className="space-y-3">
@@ -370,14 +336,12 @@ export default function Dashboard() {
                 </div>
               </div>
             )}
-
             {activeTab === "artworks" && (
               <div className="bg-gray-900 rounded-2xl border border-gray-800 overflow-hidden">
                 <div className="p-6 border-b border-gray-800">
                   <h2 className="text-2xl font-bold">Artworks Checked</h2>
                   <p className="text-gray-400">History of all artworks you've authenticated</p>
                 </div>
-                
                 <div className="divide-y divide-gray-800">
                   {artworks.map((artwork) => (
                     <div key={artwork.id} className="p-6 hover:bg-gray-800/50 transition-all">
@@ -395,16 +359,18 @@ export default function Dashboard() {
                           <p className="text-sm">CID: {artwork.cid}</p>
                         </div>
                         <div className="flex items-center space-x-4">
-                          <span className={`px-3 py-1 rounded-full text-sm font-semibold ${
-                            artwork.authenticity === "Authentic" 
-                              ? "bg-green-500/20 text-green-400"
-                              : artwork.authenticity === "Fake"
-                              ? "bg-red-500/20 text-red-400"
-                              : "bg-yellow-500/20 text-yellow-400"
-                          }`}>
+                          <span
+                            className={`px-3 py-1 rounded-full text-sm font-semibold ${
+                              artwork.authenticity === "Authentic"
+                                ? "bg-green-500/20 text-green-400"
+                                : artwork.authenticity === "Fake"
+                                ? "bg-red-500/20 text-red-400"
+                                : "bg-yellow-500/20 text-yellow-400"
+                            }`}
+                          >
                             {artwork.authenticity}
                           </span>
-                          <span className="text-lg font-semibold">{artwork.confidence}%</span>
+                          <span className="text-lg font-semibold">{artwork.score}%</span>
                         </div>
                       </div>
                     </div>
@@ -412,7 +378,6 @@ export default function Dashboard() {
                 </div>
               </div>
             )}
-
             {activeTab === "nfts" && (
               <div className="text-center py-12">
                 <div className="w-24 h-24 rounded-2xl bg-gray-900 border border-gray-800 flex items-center justify-center mx-auto mb-6">
@@ -425,7 +390,6 @@ export default function Dashboard() {
                 </button>
               </div>
             )}
-
             {activeTab === "settings" && (
               <div className="bg-gray-900 rounded-2xl p-8 border border-gray-800">
                 <h2 className="text-2xl font-bold mb-6">Settings</h2>
@@ -433,15 +397,16 @@ export default function Dashboard() {
                   <div>
                     <h3 className="text-lg font-semibold mb-4">Notifications</h3>
                     <div className="space-y-3">
-                      {['Authentication Results', 'NFT Minting Updates', 'Platform News', 'Security Alerts'].map((item) => (
-                        <label key={item} className="flex items-center space-x-3">
-                          <input type="checkbox" defaultChecked className="w-4 h-4" />
-                          <span>{item}</span>
-                        </label>
-                      ))}
+                      {["Authentication Results", "NFT Minting Updates", "Platform News", "Security Alerts"].map(
+                        (item) => (
+                          <label key={item} className="flex items-center space-x-3">
+                            <input type="checkbox" defaultChecked className="w-4 h-4" />
+                            <span>{item}</span>
+                          </label>
+                        )
+                      )}
                     </div>
                   </div>
-                  
                   <div>
                     <h3 className="text-lg font-semibold mb-4">Privacy</h3>
                     <div className="space-y-3">
@@ -455,7 +420,6 @@ export default function Dashboard() {
                       </label>
                     </div>
                   </div>
-
                   <button className="bg-white text-black px-6 py-3 rounded-xl font-semibold hover:bg-gray-100 transition-all">
                     Save Settings
                   </button>
@@ -465,7 +429,6 @@ export default function Dashboard() {
           </motion.div>
         </AnimatePresence>
       </main>
-
     </div>
   );
 }

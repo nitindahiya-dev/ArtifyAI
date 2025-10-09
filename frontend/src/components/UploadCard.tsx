@@ -1,46 +1,80 @@
+// /projects/ArtifyAI/frontend/src/components/UploadCard.tsx
 import React, { useState, useRef } from "react";
 import { motion } from "framer-motion";
 import Image from "next/image";
-import { uploadToServer } from "../lib/ipfs";
+import { useWallet } from "@/context/WalletContext";
+
+type AIReport = {
+  score: number;
+  prediction?: string;
+  cid: string;
+  signature: string;
+  similar: { cid: string; similarity: number }[];
+  meta?: Record<string, any>;
+};
 
 type Props = {
-  onSelect: (
-    file: File,
-    report: { prediction: string; confidence: number; cid: string; similar_works: { path: string; similarity: number }[] }
-  ) => void;
+  onSelect: (file: File) => void;
+  onUploadSuccess: (report: { cid: string; report: AIReport }) => void;
   disabled?: boolean;
 };
 
-export default function UploadCard({ onSelect, disabled }: Props) {
+export default function UploadCard({ onSelect, onUploadSuccess, disabled }: Props) {
+  const { walletAddress, networkError } = useWallet();
   const [preview, setPreview] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function processFile(f: File) {
+    if (!walletAddress) {
+      setError("Please connect your wallet first.");
+      return;
+    }
+    if (networkError) {
+      setError(networkError);
+      return;
+    }
+
     console.log("Processing file:", f.name, "Size:", f.size, "Type:", f.type);
     setPreview(URL.createObjectURL(f));
     setError(null);
+    onSelect(f);
 
     try {
-      console.log("Calling uploadToServer...");
-      const response = await uploadToServer(f);
-      if (!response) {
-        throw new Error("No response from server");
+      console.log("Uploading to server...");
+      const formData = new FormData();
+      formData.append("file", f);
+      formData.append("wallet_address", walletAddress);
+
+      const response = await fetch("http://localhost:8000/api/v1/infer/", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Upload failed: ${response.statusText}`);
       }
-      console.log("Upload response:", JSON.stringify(response, null, 2));
+
+      const data = await response.json();
+      console.log("Upload response:", JSON.stringify(data, null, 2));
 
       // Map backend response to expected format
-      const report = {
-        prediction: response.prediction,
-        confidence: response.confidence, // Use confidence directly
-        cid: response.cid,
-        similar_works: response.similar_works,
+      const report: { cid: string; report: AIReport } = {
+        cid: data.cid,
+        report: {
+          score: data.report.score,
+          prediction: data.report.prediction,
+          cid: data.cid,
+          signature: data.report.signature,
+          similar: data.report.similar || [],
+          meta: data.report.meta,
+        },
       };
 
       setError(null);
-      console.log("Calling onSelect with report:", JSON.stringify(report, null, 2));
-      onSelect(f, report);
+      console.log("Calling onUploadSuccess with report:", JSON.stringify(report, null, 2));
+      onUploadSuccess(report);
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : "Failed to upload image";
       setError(errorMsg);
